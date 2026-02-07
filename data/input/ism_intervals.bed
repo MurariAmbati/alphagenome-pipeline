@@ -1,0 +1,6 @@
+# ISM intervals — small regions for in-silico mutagenesis (hg38)
+# Keep these ≤200 bp (ISM scales as O(L × 3))
+# These target known regulatory element cores near the example variants.
+chrom	start	end	name
+chr1	109275600	109275750	SORT1_enhancer_core
+chr6	12903900	12904050	PHACTR1_regulatory

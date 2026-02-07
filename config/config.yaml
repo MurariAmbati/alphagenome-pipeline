@@ -1,0 +1,170 @@
+# =============================================================================
+# AlphaGenome Pipeline — Main Configuration
+# =============================================================================
+# Edit this file to control what the pipeline does.
+# Snakemake reads it automatically via  configfile: "config/config.yaml"
+#
+# Run the full pipeline:
+#     snakemake --cores 1
+#
+# Run a specific stage:
+#     snakemake predict_intervals --cores 1
+# =============================================================================
+
+# ---------------------------------------------------------------------------
+# 1. Authentication
+# ---------------------------------------------------------------------------
+# Option A (recommended): export ALPHAGENOME_API_KEY="AIzaSy…" in your shell.
+# Option B: paste the key directly (never commit real keys).
+api_key: ""   # falls back to $ALPHAGENOME_API_KEY if empty
+
+# ---------------------------------------------------------------------------
+# 2. Organism & assembly
+# ---------------------------------------------------------------------------
+# "human" → hg38 (Homo sapiens)
+# "mouse" → mm10 (Mus musculus)
+organism: "human"
+
+# ---------------------------------------------------------------------------
+# 3. Sequence length
+# ---------------------------------------------------------------------------
+# Supported values (must match exactly):
+#   16384      (16 KB)   — fastest, lowest resolution
+#   131072     (100 KB)  — good for debugging
+#   524288     (500 KB)  — balanced
+#   1048576    (1 MB)    — recommended for production
+sequence_length: 1048576
+
+# ---------------------------------------------------------------------------
+# 4. Outputs to request
+# ---------------------------------------------------------------------------
+# All 11 available output types:
+#   DNASE            — DNase-seq accessibility
+#   ATAC             — ATAC-seq accessibility
+#   RNA_SEQ          — RNA-seq expression
+#   CAGE             — CAGE-seq (TSS activity)
+#   CHIP_HISTONE     — Histone ChIP-seq (~1116 tracks)
+#   CHIP_TF          — TF ChIP-seq (~1617 tracks)
+#   SPLICE_SITES     — Splice-site strength
+#   SPLICE_SITE_USAGE— Splice-site usage in context
+#   SPLICE_JUNCTIONS — Exon-exon junction counts
+#   CONTACT_MAPS     — Hi-C / contact maps
+#   PROCAP           — PRO-cap (nascent transcription)
+#
+# WARNING: CHIP_TF + CHIP_HISTONE have thousands of tracks each.
+#          Only request what you need.
+requested_outputs:
+  - "DNASE"
+  - "ATAC"
+  - "RNA_SEQ"
+  - "CAGE"
+  - "CHIP_HISTONE"
+  - "CHIP_TF"
+  - "SPLICE_SITES"
+  - "SPLICE_SITE_USAGE"
+  - "SPLICE_JUNCTIONS"
+  - "CONTACT_MAPS"
+  - "PROCAP"
+
+# ---------------------------------------------------------------------------
+# 5. Ontology terms (tissues / cell types)
+# ---------------------------------------------------------------------------
+# Use the fetch_metadata rule to see all available terms.
+# Common examples:
+#   UBERON:0002048   — lung
+#   UBERON:0000955   — brain
+#   CL:0000236       — B cell
+#   UBERON:0002107   — liver
+#   CL:0000057       — fibroblast
+# To filter to specific tissues, add CURIEs here.
+# Empty list = no filtering = all available tracks.
+# Examples:
+#   - "UBERON:0002048"   # lung
+#   - "UBERON:0000955"   # brain
+#   - "CL:0000236"       # B cell
+ontology_terms: []
+
+# ---------------------------------------------------------------------------
+# 6. Input files
+# ---------------------------------------------------------------------------
+# Variants TSV — must have columns: variant_id, CHROM, POS, REF, ALT
+#   CHROM must start with "chr"; POS is 1-based.
+variants_tsv: "data/input/variants.tsv"
+
+# Intervals BED — must have columns: chrom, start, end, name
+#   Coordinates are 0-based, end-exclusive (standard BED).
+intervals_bed: "data/input/intervals.bed"
+
+# ISM intervals BED — regions for in-silico mutagenesis
+#   Same format as intervals.bed. Each interval should be ≤ ~200 bp
+#   (ISM scales as O(L × 3) so keep regions small).
+ism_intervals_bed: "data/input/ism_intervals.bed"
+
+# Gene symbols for gene-annotation analysis
+# (requires a GTF file — see gene_annotation section below)
+gene_symbols: []
+  # - "SORT1"
+  # - "PHACTR1"
+  # - "HBB"
+
+# ---------------------------------------------------------------------------
+# 7. Gene annotation (optional)
+# ---------------------------------------------------------------------------
+# Path to GENCODE GTF for gene-level analyses.
+# Download from: https://www.gencodegenes.org/human/
+# Example: gencode.v44.basic.annotation.gtf.gz
+gtf_path: ""   # leave empty to skip gene annotation rules
+
+# ---------------------------------------------------------------------------
+# 8. API client options
+# ---------------------------------------------------------------------------
+api_timeout: 120        # seconds per request
+model_version: null     # null = latest; pin for reproducibility
+
+# ---------------------------------------------------------------------------
+# 9. Batch / parallelism
+# ---------------------------------------------------------------------------
+# Chunk size for batch variant scoring (variants per Snakemake job).
+batch_chunk_size: 50
+
+# Max workers for batch API calls (predict_intervals, score_variants, etc.)
+# Higher = faster but more concurrent API requests.
+max_workers: 5
+
+# ---------------------------------------------------------------------------
+# 10. ISM settings
+# ---------------------------------------------------------------------------
+# Vocabulary for ISM (usually "ACGT")
+ism_vocabulary: "ACGT"
+
+# Which scorer key to use for ISM (from RECOMMENDED_VARIANT_SCORERS)
+# Examples: DNASE, CAGE, RNA_SEQ, ATAC, CHIP_TF, etc.
+ism_scorer_key: "DNASE"
+
+# ---------------------------------------------------------------------------
+# 11. Visualization settings
+# ---------------------------------------------------------------------------
+# Whether to use official AlphaGenome visualization functions
+use_official_viz: true
+
+# Figure DPI for saved PNGs
+figure_dpi: 150
+
+# Figure width in inches
+figure_width: 20
+
+# Track height in inches (per track row)
+track_height: 1.5
+
+# ---------------------------------------------------------------------------
+# 12. Fold intervals (for benchmarking / evaluation)
+# ---------------------------------------------------------------------------
+# Subset to retrieve: "test", "valid", or "train"
+# Leave empty to skip fold interval retrieval.
+fold_subset: ""   # "test", "valid", "train", or ""
+
+# ---------------------------------------------------------------------------
+# 13. Directories (usually no need to change)
+# ---------------------------------------------------------------------------
+results_dir: "results"
+logs_dir: "logs"

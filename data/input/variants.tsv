@@ -1,0 +1,9 @@
+# Example variants — hg38 coordinates, 1-based POS
+# These are well-known GWAS/regulatory variants for testing.
+# CHROM must start with "chr"; POS is 1-based.
+variant_id	CHROM	POS	REF	ALT
+rs12740374_SORT1	chr1	109275684	G	T
+rs6725887_WDR12	chr2	203828796	C	T
+rs9349379_PHACTR1	chr6	12903957	G	A
+rs1333049_CDKN2B	chr9	22125503	G	C
+rs2228145_IL6R	chr1	154426970	A	C

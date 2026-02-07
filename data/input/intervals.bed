@@ -1,0 +1,7 @@
+# Example intervals — hg38 coordinates, 0-based end-exclusive (BED format)
+# These are well-studied regulatory regions for testing.
+chrom	start	end	name
+chr1	109270000	109280000	SORT1_locus
+chr6	12900000	12910000	PHACTR1_locus
+chr9	22120000	22130000	CDKN2B_locus
+chr11	5225000	5235000	HBB_locus

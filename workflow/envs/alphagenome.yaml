@@ -1,0 +1,13 @@
+# Minimal Conda env for Snakemake rules that call AlphaGenome
+channels:
+  - conda-forge
+  - defaults
+dependencies:
+  - python=3.11
+  - pip
+  - pandas>=2.0
+  - numpy>=1.24
+  - tqdm
+  - pyyaml
+  - pip:
+      - alphagenome

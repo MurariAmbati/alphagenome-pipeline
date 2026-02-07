@@ -1,0 +1,24 @@
+# AlphaGenome Pipeline — Conda Environment
+# Usage:
+#   conda env create -f environment.yaml
+#   conda activate alphagenome
+name: alphagenome
+channels:
+  - conda-forge
+  - bioconda
+  - defaults
+dependencies:
+  - python=3.11
+  - pip
+  - snakemake>=8.0
+  - pandas>=2.0
+  - numpy>=1.24
+  - matplotlib>=3.7
+  - seaborn>=0.13
+  - plotly>=5.15
+  - jupyterlab>=4.0
+  - ipykernel
+  - tqdm
+  - pyyaml
+  - pip:
+      - alphagenome

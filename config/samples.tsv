@@ -1,0 +1,4 @@
+sample_id	description	ontology_terms	outputs
+lung_dnase	Lung DNase accessibility	UBERON:0002048	DNASE
+brain_rnaseq	Brain RNA-seq	UBERON:0000955	RNA_SEQ,CAGE
+liver_chip	Liver histone ChIP	UBERON:0002107	CHIP_HISTONE

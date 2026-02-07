@@ -1,0 +1,228 @@
+# =============================================================================
+# AlphaGenome Pipeline — Main Snakefile
+# =============================================================================
+#
+# FULL PIPELINE (all stages):
+#     snakemake --cores 1
+#
+# CORE PIPELINE (no ISM / gene annotation):
+#     snakemake core --cores 1
+#
+# INDIVIDUAL STAGES:
+#     snakemake smoke_test          --cores 1
+#     snakemake fetch_metadata      --cores 1
+#     snakemake predict_intervals   --cores 1
+#     snakemake predict_variants    --cores 1
+#     snakemake score_variants      --cores 1
+#     snakemake score_intervals     --cores 1
+#     snakemake ism                 --cores 1
+#     snakemake gene_annotation     --cores 1
+#     snakemake plots               --cores 1
+#     snakemake visualize           --cores 1
+#
+# BATCH VARIANTS (use API parallelism instead of Snakemake chunks):
+#     snakemake score_variants_batch    --cores 1
+#     snakemake predict_variants_batch  --cores 1
+#     snakemake predict_intervals_batch --cores 1
+#     snakemake score_intervals_batch   --cores 1
+#
+# DRY-RUN:
+#     snakemake -n
+#
+# =============================================================================
+
+import math
+from pathlib import Path
+import pandas as pd
+
+
+# ── Load config defaults ─────────────────────────────────────────────────────
+configfile: "config/config.yaml"
+
+RESULTS = config.get("results_dir", "results")
+LOGS    = config.get("logs_dir", "logs")
+
+
+# ── Helpers: detect input sizes ──────────────────────────────────────────────
+
+def get_num_variant_chunks():
+    """How many chunks do we need to cover all variants?"""
+    tsv = config.get("variants_tsv", "data/input/variants.tsv")
+    if not Path(tsv).exists():
+        return 0
+    df = pd.read_csv(tsv, sep="\t", comment="#")
+    chunk_size = int(config.get("batch_chunk_size", 50))
+    return math.ceil(len(df) / chunk_size)
+
+
+def get_interval_names():
+    """List all interval names from the BED file."""
+    bed = config.get("intervals_bed", "data/input/intervals.bed")
+    if not Path(bed).exists():
+        return []
+    df = pd.read_csv(bed, sep="\t", comment="#")
+    return df["name"].tolist()
+
+
+def get_variant_ids():
+    """List all variant IDs from the TSV file."""
+    tsv = config.get("variants_tsv", "data/input/variants.tsv")
+    if not Path(tsv).exists():
+        return []
+    df = pd.read_csv(tsv, sep="\t", comment="#")
+    return df["variant_id"].tolist()
+
+
+def get_ism_interval_names():
+    """List all ISM interval names from the ISM BED file."""
+    bed = config.get("ism_intervals_bed", "data/input/ism_intervals.bed")
+    if not Path(bed).exists():
+        return []
+    df = pd.read_csv(bed, sep="\t", comment="#")
+    return df["name"].tolist()
+
+
+def has_gtf():
+    """Check if a GTF path is configured."""
+    gtf = config.get("gtf_path", "")
+    return bool(gtf)
+
+
+NUM_CHUNKS          = get_num_variant_chunks()
+INTERVAL_NAMES      = get_interval_names()
+VARIANT_IDS         = get_variant_ids()
+ISM_INTERVAL_NAMES  = get_ism_interval_names()
+HAS_GTF             = has_gtf()
+
+
+# ── Include rule modules ─────────────────────────────────────────────────────
+include: "rules/smoke_test.smk"
+include: "rules/fetch_metadata.smk"
+include: "rules/predict_intervals.smk"
+include: "rules/predict_variants.smk"
+include: "rules/score_variants.smk"
+include: "rules/score_intervals.smk"
+include: "rules/ism.smk"
+include: "rules/gene_annotation.smk"
+include: "rules/visualize.smk"
+include: "rules/plots.smk"
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# Top-level target rules
+# ══════════════════════════════════════════════════════════════════════════════
+
+rule all:
+    """Run the FULL pipeline end-to-end (everything enabled)."""
+    input:
+        # Stage 1: smoke test
+        f"{RESULTS}/smoke_test/result.json",
+        # Stage 2: metadata
+        f"{RESULTS}/metadata/manifest.txt",
+        # Stage 3: interval predictions
+        expand(f"{RESULTS}/intervals/{{name}}.done", name=INTERVAL_NAMES)
+            if INTERVAL_NAMES else [],
+        # Stage 4: variant scoring (chunked)
+        f"{RESULTS}/variants/all_scores.tsv" if NUM_CHUNKS > 0 else [],
+        # Stage 5: variant predictions (ref/alt tracks)
+        expand(f"{RESULTS}/variant_predictions/{{vid}}.done", vid=VARIANT_IDS)
+            if VARIANT_IDS else [],
+        # Stage 6: interval scoring
+        (f"{RESULTS}/interval_scores/all_interval_scores.tsv"
+            if INTERVAL_NAMES else []),
+        # Stage 7: ISM
+        expand(f"{RESULTS}/ism/{{name}}.done", name=ISM_INTERVAL_NAMES)
+            if ISM_INTERVAL_NAMES else [],
+        # Stage 8: gene annotation (if GTF provided)
+        f"{RESULTS}/gene_annotation/gene_annotation.done" if HAS_GTF else [],
+        # Stage 9: plots + visualizations
+        f"{RESULTS}/plots/.done",
+        f"{RESULTS}/viz/.done",
+    message:
+        "🧬 AlphaGenome full pipeline complete."
+
+
+rule core:
+    """Run the CORE pipeline (no ISM, no gene annotation, no variant predictions)."""
+    input:
+        f"{RESULTS}/smoke_test/result.json",
+        f"{RESULTS}/metadata/manifest.txt",
+        expand(f"{RESULTS}/intervals/{{name}}.done", name=INTERVAL_NAMES)
+            if INTERVAL_NAMES else [],
+        f"{RESULTS}/variants/all_scores.tsv" if NUM_CHUNKS > 0 else [],
+        f"{RESULTS}/plots/.done",
+    message:
+        "🧬 AlphaGenome core pipeline complete."
+
+
+# ── Individual stage targets ─────────────────────────────────────────────────
+
+rule smoke_test:
+    """Only run the smoke test."""
+    input:
+        f"{RESULTS}/smoke_test/result.json",
+
+rule fetch_metadata:
+    """Only fetch output metadata."""
+    input:
+        f"{RESULTS}/metadata/manifest.txt",
+
+rule predict_intervals:
+    """Predict on all genomic intervals (one Snakemake job per interval)."""
+    input:
+        expand(f"{RESULTS}/intervals/{{name}}.done", name=INTERVAL_NAMES),
+
+rule predict_intervals_batch:
+    """Predict on all intervals in one batch API call."""
+    input:
+        f"{RESULTS}/intervals/batch.done",
+
+rule predict_variants:
+    """Predict ref/alt tracks for all variants (one job per variant)."""
+    input:
+        expand(f"{RESULTS}/variant_predictions/{{vid}}.done", vid=VARIANT_IDS),
+
+rule predict_variants_batch:
+    """Predict ref/alt tracks for all variants in one batch API call."""
+    input:
+        f"{RESULTS}/variant_predictions/batch.done",
+
+rule score_variants:
+    """Score all variants (chunked + merged)."""
+    input:
+        f"{RESULTS}/variants/all_scores.tsv",
+
+rule score_variants_batch:
+    """Score all variants in one batch API call."""
+    input:
+        f"{RESULTS}/variants/all_scores_batch.tsv",
+
+rule score_intervals:
+    """Score all intervals (per-interval + merged)."""
+    input:
+        f"{RESULTS}/interval_scores/all_interval_scores.tsv",
+
+rule score_intervals_batch:
+    """Score all intervals in one batch API call."""
+    input:
+        f"{RESULTS}/interval_scores/all_interval_scores_batch.tsv",
+
+rule ism:
+    """Run ISM on all ISM intervals."""
+    input:
+        expand(f"{RESULTS}/ism/{{name}}.done", name=ISM_INTERVAL_NAMES),
+
+rule gene_annotation:
+    """Parse GTF and extract gene annotations."""
+    input:
+        f"{RESULTS}/gene_annotation/gene_annotation.done",
+
+rule plots:
+    """Generate summary plots (seaborn/matplotlib)."""
+    input:
+        f"{RESULTS}/plots/.done",
+
+rule visualize:
+    """Generate official AlphaGenome visualisations."""
+    input:
+        f"{RESULTS}/viz/.done",

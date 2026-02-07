@@ -1,0 +1,18 @@
+# Snakemake default profile
+# Place additional cluster/SLURM settings here if needed.
+
+# Run from the workflow directory
+snakefile: workflow/Snakefile
+configfile: config/config.yaml
+
+# Default parallelism (API calls are IO-bound, so even 1 core is fine)
+cores: 1
+
+# Rerun incomplete jobs
+rerun-incomplete: true
+
+# Print shell commands
+printshellcmds: true
+
+# Keep going on independent jobs if one fails
+keep-going: true
